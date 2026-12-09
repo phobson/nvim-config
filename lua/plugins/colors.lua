@@ -1,6 +1,7 @@
 local function enable_transparency()
     vim.api.nvim_set_hl(0, "Normal", { bg = "None" })
 end
+
 return {
     {
         "navarasu/onedark.nvim",
@@ -46,16 +47,6 @@ return {
                 transparent = true,
             })
         end,
-    },
-    {
-        "folke/tokyonight.nvim",
-        name = "tokyonight",
-        lazy = true,
-        config = function()
-            require("tokyonight").setup({
-                transparent = true
-            })
-        end
     },
     {
         "neanias/everforest-nvim",
