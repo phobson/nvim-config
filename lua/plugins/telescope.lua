@@ -9,7 +9,7 @@ return {
         version = "v0.2.1",
         dependencies = {
             "nvim-lua/plenary.nvim",
-            { "nvim-telescope/telescope-fzf-native.nvim", build = FZF_BUILD },
+            -- { "nvim-telescope/telescope-fzf-native.nvim", build = FZF_BUILD },
         },
         defaults = {
             find_command = { "rg", "--hidden", "--ignore-case" },
@@ -26,7 +26,9 @@ return {
                 },
             })
 
-            require("telescope").load_extension("fzf")
+            if package.config:sub(1, 1) == "/" then
+                require("telescope").load_extension("fzf")
+            end
 
             vim.keymap.set("n", "<leader>ff", builtin.find_files, { desc = "Telescope find [F]iles" })
             vim.keymap.set("n", "<leader>fg", builtin.live_grep, { desc = "Telescope live [G]rep" })
