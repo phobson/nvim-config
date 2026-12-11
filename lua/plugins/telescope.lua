@@ -1,61 +1,53 @@
-if package.config:sub(1, 1) == "/" then
-    FZF_BUILD = "make"
-else
-    FZF_BUILD = "cmake -S. -Bbuild -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release --target install"
-end
+local is_windows = vim.fn.has("win32") == 1
+
 return {
     {
         "nvim-telescope/telescope.nvim",
         version = "v0.2.1",
         dependencies = {
             "nvim-lua/plenary.nvim",
-            -- { "nvim-telescope/telescope-fzf-native.nvim", build = FZF_BUILD },
-        },
-        defaults = {
-            find_command = { "rg", "--hidden", "--ignore-case" },
+            "nvim-telescope/telescope-ui-select.nvim",
+            {
+                "nvim-telescope/telescope-fzf-native.nvim",
+                build = function(plugin)
+                    -- TODO(Windows): Verify with CMake and Microsoft C++ Build Tools installed.
+                    -- Run commands directly so this also works with Windows PowerShell 5.1.
+                    local commands = { { "make" } }
+                    if is_windows then
+                        commands = {
+                            { "cmake", "-S", ".", "-B", "build", "-DCMAKE_BUILD_TYPE=Release" },
+                            { "cmake", "--build", "build", "--config", "Release", "--target", "install" },
+                        }
+                    end
+                    for _, command in ipairs(commands) do
+                        local result = vim.system(command, { cwd = plugin.dir, text = true }):wait()
+                        if result.code ~= 0 then
+                            error(
+                                "telescope-fzf-native build failed:\n" .. (result.stdout or "") .. (result.stderr or "")
+                            )
+                        end
+                    end
+                end,
+            },
         },
         config = function()
             local builtin = require("telescope.builtin")
+            local telescope = require("telescope")
+            local file_filters = require("config.file_filters")
 
-            require("telescope").setup({
-                pickers = {
-                    find_files = { theme = "ivy" },
-                },
-                extensions = {
-                    fzf = { theme = "ivy" },
-                },
-            })
-
-            if package.config:sub(1, 1) == "/" then
-                require("telescope").load_extension("fzf")
-            end
-
-            vim.keymap.set("n", "<leader>ff", builtin.find_files, { desc = "Telescope find [F]iles" })
-            vim.keymap.set("n", "<leader>fg", builtin.live_grep, { desc = "Telescope live [G]rep" })
-            vim.keymap.set("n", "<leader>fb", builtin.buffers, { desc = "Telescope [B]uffers" })
-            vim.keymap.set("n", "<leader>fh", builtin.help_tags, { desc = "Telescope [H]elp tags" })
-            vim.keymap.set("n", "<leader>fd", builtin.diagnostics, { desc = "Telescope [D]iagnostics" })
-        end,
-    },
-    {
-        "nvim-telescope/telescope-ui-select.nvim",
-        config = function()
-            require("telescope").setup({
+            telescope.setup({
                 defaults = {
-                    file_ignore_patterns = {
-                        ".git/*",
-                        ".venv",
-                        "uv.lock",
-                        "__pycache__",
-                        ".ruff_cache",
-                        "__queuestorage__",
-                        "__blobstorage__",
-                        "pytest_cache",
-                    },
+                    file_ignore_patterns = file_filters.telescope_patterns(),
                 },
                 pickers = {
-                    find_files = { hidden = true, no_ignore = true },
-                    live_grep = { hidden = true },
+                    find_files = {
+                        find_command = function()
+                            return vim.list_extend({ "rg", "--files", "--color", "never" }, file_filters.ripgrep_args())
+                        end,
+                    },
+                    live_grep = {
+                        additional_args = file_filters.ripgrep_args,
+                    },
                 },
                 extensions = {
                     ["ui-select"] = {
@@ -63,7 +55,25 @@ return {
                     },
                 },
             })
-            require("telescope").load_extension("ui-select")
+
+            vim.keymap.set("n", "<leader>ff", builtin.find_files, { desc = "Telescope find [F]iles" })
+            vim.keymap.set("n", "<leader>fg", builtin.live_grep, { desc = "Telescope live [G]rep" })
+            vim.keymap.set("n", "<leader>fb", builtin.buffers, { desc = "Telescope [B]uffers" })
+            vim.keymap.set("n", "<leader>fh", builtin.help_tags, { desc = "Telescope [H]elp tags" })
+            vim.keymap.set("n", "<leader>fd", builtin.diagnostics, { desc = "Telescope [D]iagnostics" })
+
+            -- Native sorting is optional; a missing compiler/DLL must not break Telescope.
+            local ok, err = pcall(telescope.load_extension, "fzf")
+            if not ok then
+                vim.notify(
+                    "Telescope is using its built-in sorter. Rebuild telescope-fzf-native.nvim"
+                        .. (is_windows and " with CMake and Microsoft C++ Build Tools" or " with make and a C compiler")
+                        .. " (:Lazy build telescope-fzf-native.nvim).\n"
+                        .. tostring(err),
+                    vim.log.levels.WARN
+                )
+            end
+            telescope.load_extension("ui-select")
         end,
     },
 }
