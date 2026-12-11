@@ -251,17 +251,22 @@ return {
                 yamlls = {},
             }
 
+            for name, server in pairs(servers) do
+                server.capabilities = vim.tbl_deep_extend("force", {}, capabilities, server.capabilities or {})
+                vim.lsp.config(name, server)
+            end
+
             local json_capabilities = vim.lsp.protocol.make_client_capabilities()
             json_capabilities.textDocument.completion.completionItem.snippetSupport = true
             vim.lsp.config("jsonls", {
-                capabilities = json_capabilities,
+                capabilities = vim.tbl_deep_extend("force", {}, capabilities, json_capabilities),
                 commands = {
                     Format = {
                         function()
-                            vim.lsp.buf.range_formatting({}, {0, 0}, {vim.fn.line("$"), 0})
-                        end
-                    }
-                }
+                            require("config.format").format()
+                        end,
+                    },
+                },
             })
 
             -- Optional: Only required if you need to update the language server settings
@@ -275,16 +280,12 @@ return {
             vim.lsp.config("ruff", {
                 init_options = {
                     settings = {
-                        showSyntaxErrors = false
+                        showSyntaxErrors = false,
                     },
                 },
             })
             -- Required: Enable the language server
-            vim.lsp.enable("ty")
-            vim.lsp.enable("lua_ls")
-            vim.lsp.enable("ruff")
-            vim.lsp.enable("jsonls")
-            vim.lsp.enable("yamlls")
+            vim.lsp.enable(vim.tbl_keys(servers))
 
             -- Ensure the servers and tools above are installed
             --
@@ -299,30 +300,20 @@ return {
             --
             -- You can add other tools here that you want Mason to install
             -- for you, so that they are available from within Neovim.
-            local ensure_installed = vim.tbl_keys(servers or {})
-            vim.list_extend(ensure_installed, {
-                "stylua", -- Used to format Lua code
-                "ruff",
-                "ty",
-                "prettier",
-                "jsonls",
-                "yamlls",
+            local tools = require("config.tools")
+            require("mason-tool-installer").setup({
+                ensure_installed = tools.install_list(),
+                integrations = {
+                    ["mason-lspconfig"] = false,
+                    ["mason-null-ls"] = false,
+                    ["mason-nvim-dap"] = false,
+                },
             })
-            require("mason-tool-installer").setup({ ensure_installed = ensure_installed })
+            vim.schedule(tools.report_missing_prerequisites)
 
             require("mason-lspconfig").setup({
-                ensure_installed = {}, -- explicitly set to an empty table (Kickstart populates installs via mason-tool-installer)
-                automatic_installation = false,
-                handlers = {
-                    function(server_name)
-                        local server = servers[server_name] or {}
-                        -- This handles overriding only values explicitly passed
-                        -- by the server configuration above. Useful when disabling
-                        -- certain features of an LSP (for example, turning off formatting for ts_ls)
-                        server.capabilities = vim.tbl_deep_extend("force", {}, capabilities, server.capabilities or {})
-                        require("lspconfig")[server_name].setup(server)
-                    end,
-                },
+                ensure_installed = {},
+                automatic_enable = false,
             })
         end,
     },

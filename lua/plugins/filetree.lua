@@ -1,6 +1,6 @@
 return {
     "nvim-tree/nvim-tree.lua",
-    verision = "*",
+    version = "*",
     lazy = false,
     dependencies = {
         "nvim-tree/nvim-web-devicons",

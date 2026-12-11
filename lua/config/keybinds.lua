@@ -11,21 +11,26 @@ vim.keymap.set("n", "<C-j>", "<C-w><C-j>", { desc = "Move focus to the lower win
 vim.keymap.set("n", "<C-k>", "<C-w><C-k>", { desc = "Move focus to the upper window" })
 
 -- formatting/linting
-vim.keymap.set("n", "<leader>lf", vim.lsp.buf.format, { desc = "Format file using the LSP" })
+vim.keymap.set("n", "<leader>lf", function()
+    require("config.format").format()
+end, { desc = "Format file using the configured provider" })
 
 -- saving & quitting
-vim.keymap.set("n", "<leader>www", ":wall<cr>", {desc = "Save everthing"})
-vim.keymap.set("n", "<leader>wwq", ":wqall<cr>", {desc = "Save everything and quit"})
-vim.keymap.set("n", "<leader>xxx", ":qa!<cr>", {desc = "Bail out! (quit and don't save"})
+vim.keymap.set("n", "<leader>www", ":wall<cr>", { desc = "Save everthing" })
+vim.keymap.set("n", "<leader>wwq", ":wqall<cr>", { desc = "Save everything and quit" })
+vim.keymap.set("n", "<leader>xxx", ":qa!<cr>", { desc = "Bail out! (quit and don't save" })
 
 -- File Tree stuff
-vim.keymap.set("n", "<leader>tt", ":NvimTreeToggle<cr>", {desc = "[T]oggle File [T]ree"})
-vim.keymap.set("n", "<leader>tg", ":NvimTreeFindFile<cr>", {desc = "File [T]ree [G]o to file"})
-
+vim.keymap.set("n", "<leader>tt", ":NvimTreeToggle<cr>", { desc = "[T]oggle File [T]ree" })
+vim.keymap.set("n", "<leader>tg", ":NvimTreeFindFile<cr>", { desc = "File [T]ree [G]o to file" })
 
 -- running python files
-vim.keymap.set("n", "<leader>py", ":!uv run %:p<cr>", {desc = "Run the current file in `uv`"})
-vim.keymap.set("n", "<leader>ipy", ":!uv run ipython -i %:p<cr>", {desc = "Run the current file in `uv`"})
+vim.keymap.set("n", "<leader>py", function()
+    require("config.python").run(false)
+end, { desc = "Run the current file in uv" })
+vim.keymap.set("n", "<leader>ipy", function()
+    require("config.python").run(true)
+end, { desc = "Run the current file in interactive IPython" })
 
 -- vim.keymap.set("n", "<leader>se", function()
 -- 	local new_config = not vim.diagnostic.config().virtual_lines

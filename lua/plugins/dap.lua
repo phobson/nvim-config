@@ -1,6 +1,6 @@
 return {
-	"mfussenegger/nvim-dap",
-	dependendencies = {
-		"mfussenegger/nim-dap-python",
-	},
+    "mfussenegger/nvim-dap",
+    dependencies = {
+        "mfussenegger/nvim-dap-python",
+    },
 }

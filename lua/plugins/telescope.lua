@@ -1,4 +1,4 @@
-local is_windows = vim.fn.has("win32") == 1
+local is_windows = require("config.platform").is_windows
 
 return {
     {
@@ -10,7 +10,6 @@ return {
             {
                 "nvim-telescope/telescope-fzf-native.nvim",
                 build = function(plugin)
-                    -- TODO(Windows): Verify with CMake and Microsoft C++ Build Tools installed.
                     -- Run commands directly so this also works with Windows PowerShell 5.1.
                     local commands = { { "make" } }
                     if is_windows then
@@ -20,6 +19,9 @@ return {
                         }
                     end
                     for _, command in ipairs(commands) do
+                        if vim.fn.executable(command[1]) ~= 1 then
+                            error("Cannot build telescope-fzf-native: install " .. command[1] .. " and restart Neovim.")
+                        end
                         local result = vim.system(command, { cwd = plugin.dir, text = true }):wait()
                         if result.code ~= 0 then
                             error(
