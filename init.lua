@@ -12,15 +12,7 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 
 local IS_OMARCHY = tonumber(os.getenv("IS_OMARCHY")) == 1
 
-if not IS_OMARCHY then
-    if not require("config.platform").is_windows then
-        -- POSIX, including WSL.
-        vim.cmd.colorscheme("everforest")
-    else
-        -- (Windows)
-        vim.cmd.colorscheme("onedark")
-    end
-else
+if IS_OMARCHY then
     -- Omarchy controls its own theme.
     require("omarchy-theme").setup()
 end
