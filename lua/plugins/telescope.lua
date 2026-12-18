@@ -13,6 +13,20 @@ return {
                     -- Run commands directly so this also works with Windows PowerShell 5.1.
                     local commands = { { "make" } }
                     if is_windows then
+                        if vim.fn.executable("cmake") ~= 1 then
+                            error("Cannot build telescope-fzf-native: install CMake and restart Neovim.")
+                        end
+                        if
+                            vim.fn.executable("nmake") ~= 1
+                            and vim.fn.executable("ninja") ~= 1
+                            and vim.fn.executable("cl") ~= 1
+                            and vim.fn.executable("clang-cl") ~= 1
+                        then
+                            error(
+                                "Cannot build telescope-fzf-native: install Microsoft C++ Build Tools "
+                                    .. "(including the C++ workload and Windows SDK), then restart Neovim."
+                            )
+                        end
                         commands = {
                             { "cmake", "-S", ".", "-B", "build", "-DCMAKE_BUILD_TYPE=Release" },
                             { "cmake", "--build", "build", "--config", "Release", "--target", "install" },
@@ -65,16 +79,7 @@ return {
             vim.keymap.set("n", "<leader>fd", builtin.diagnostics, { desc = "Telescope [D]iagnostics" })
 
             -- Native sorting is optional; a missing compiler/DLL must not break Telescope.
-            local ok, err = pcall(telescope.load_extension, "fzf")
-            if not ok then
-                vim.notify(
-                    "Telescope is using its built-in sorter. Rebuild telescope-fzf-native.nvim"
-                        .. (is_windows and " with CMake and Microsoft C++ Build Tools" or " with make and a C compiler")
-                        .. " (:Lazy build telescope-fzf-native.nvim).\n"
-                        .. tostring(err),
-                    vim.log.levels.WARN
-                )
-            end
+            pcall(telescope.load_extension, "fzf")
             telescope.load_extension("ui-select")
         end,
     },
