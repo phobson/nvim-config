@@ -1,3 +1,14 @@
+-- Preserve Git's SSH client selection when Lazy supplies GIT_SSH_COMMAND.
+if not vim.env.GIT_SSH_COMMAND then
+    local ssh_command = vim.fn.system({ "git", "config", "--get", "core.sshCommand" })
+    if vim.v.shell_error == 0 then
+        ssh_command = vim.trim(ssh_command)
+        if ssh_command ~= "" then
+            vim.env.GIT_SSH_COMMAND = ssh_command
+        end
+    end
+end
+
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 if not (vim.uv or vim.loop).fs_stat(lazypath) then
     local lazyrepo = "https://github.com/folke/lazy.nvim.git"

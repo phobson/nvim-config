@@ -5,6 +5,49 @@ local function equal(actual, expected)
     assert(vim.deep_equal(actual, expected), vim.inspect({ actual = actual, expected = expected }))
 end
 
+for _, case in ipairs({
+    { output = "ssh.exe\n", code = 0, expected = "ssh.exe" },
+    { output = "ssh -i /custom/key\n", code = 0, expected = "ssh -i /custom/key" },
+    { output = "", code = 1 },
+    { output = "\n", code = 0 },
+    { output = "git unavailable", code = 127 },
+    { command = "custom-ssh", expected = "custom-ssh" },
+}) do
+    local env = { GIT_SSH_COMMAND = case.command }
+    local config = assert(loadfile("lua/config/lazy.lua"))
+    setfenv(config, {
+        vim = {
+            env = env,
+            trim = vim.trim,
+            v = { shell_error = case.code },
+            fn = {
+                system = function(args)
+                    assert(not case.command, "Existing SSH override must skip Git lookup")
+                    equal(args, { "git", "config", "--get", "core.sshCommand" })
+                    return case.output
+                end,
+                stdpath = function()
+                    equal(env.GIT_SSH_COMMAND, case.expected)
+                    return "/mock/data"
+                end,
+            },
+            uv = {
+                fs_stat = function()
+                    return {}
+                end,
+            },
+            opt = { rtp = { prepend = function() end } },
+            g = {},
+        },
+        require = function(name)
+            equal(name, "lazy")
+            return { setup = function() end }
+        end,
+    })
+    config()
+    equal(env.GIT_SSH_COMMAND, case.expected)
+end
+
 local filters = require("config.file_filters")
 for _, path in ipairs({
     "C:/project/.venv/a.py",
@@ -120,4 +163,6 @@ for _, path in ipairs(vim.fn.glob("lua/**/*.lua", false, true)) do
     assert(loadfile(path), path)
 end
 assert(loadfile("init.lua"))
-print("PASS: filters, argv, formatting, tool ownership, LSP configuration, platform builds, Lua syntax")
+print(
+    "PASS: Git SSH selection, filters, argv, formatting, tool ownership, LSP configuration, platform builds, Lua syntax"
+)
