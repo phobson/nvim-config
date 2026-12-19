@@ -1,0 +1,58 @@
+name: Neovim integration tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      XDG_CONFIG_HOME: ${{ runner.temp }}/nvim-config
+      XDG_DATA_HOME: ${{ runner.temp }}/nvim-data
+      XDG_STATE_HOME: ${{ runner.temp }}/nvim-state
+      XDG_CACHE_HOME: ${{ runner.temp }}/nvim-cache
+    steps:
+      - name: Check out configuration
+        uses: actions/checkout@v4
+
+      - name: Install Neovim
+        uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: v0.12.2
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ripgrep curl unzip
+
+      - name: Configure Neovim paths
+        run: |
+          mkdir -p "$XDG_CONFIG_HOME"
+          ln -s "$GITHUB_WORKSPACE" "$XDG_CONFIG_HOME/nvim"
+
+      - name: Restore pinned plugins and build native extensions
+        run: nvim --headless -i NONE "+Lazy! restore" +qa
+
+      - name: Install language servers and formatters
+        run: nvim --headless -i NONE "+MasonToolsInstallSync" +qa
+
+      - name: Run integration tests
+        run: nvim --headless -i NONE -S tests/integration.lua
