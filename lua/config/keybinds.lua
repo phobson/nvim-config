@@ -31,7 +31,20 @@ vim.keymap.set("n", "<leader>ipy", function()
     require("config.python").run(true)
 end, { desc = "Run the current file in interactive IPython" })
 
-vim.keymap.set("n", "<leader>se", function()
-	local new_config = not vim.diagnostic.config().virtual_lines
-	vim.diagnostic.config({ virtual_lines = new_config })
-end, { desc = "[s]how [e]rrors on virtual_lines" })
+local virtual_text_options
+vim.keymap.set("n", "<leader>td", function()
+    local current = vim.diagnostic.config().virtual_text
+    if current then
+        virtual_text_options = current
+    end
+    vim.diagnostic.config({ virtual_text = not current and (virtual_text_options or true) or false })
+end, { desc = "Toggle inline diagnostic text" })
+
+local virtual_lines_options
+vim.keymap.set("n", "<leader>tl", function()
+    local current = vim.diagnostic.config().virtual_lines
+    if current then
+        virtual_lines_options = current
+    end
+    vim.diagnostic.config({ virtual_lines = not current and (virtual_lines_options or true) or false })
+end, { desc = "Toggle diagnostic lines" })
