@@ -76,11 +76,21 @@ equal(runner.command("/tmp/project with spaces/test.py", true), {
 })
 
 local formatting = require("config.format")
-assert(formatting.client_filter("json")({ name = "null-ls" }))
-assert(not formatting.client_filter("json")({ name = "jsonls" }))
-assert(formatting.client_filter("python")({ name = "ruff" }))
-assert(not formatting.client_filter("python")({ name = "ty" }))
-assert(formatting.client_filter("lua")({ name = "lua_ls" }))
+local format_options
+package.loaded.conform = {
+    format = function(opts)
+        format_options = opts
+    end,
+}
+formatting.format()
+equal(format_options, { async = false, timeout_ms = 5000, lsp_format = "fallback" })
+formatting.format({ timeout_ms = 1000, bufnr = 12 })
+equal(format_options.timeout_ms, 1000)
+equal(format_options.bufnr, 12)
+local formatter_config = dofile("lua/plugins/formatting.lua").opts
+equal(formatter_config.formatters_by_ft.python, { "ruff_format" })
+equal(formatter_config.formatters_by_ft.lua, { "stylua" })
+assert(formatter_config.format_on_save == nil)
 
 local tools = require("config.tools")
 local available = {}
@@ -107,7 +117,7 @@ available.python = false
 available.python3 = true
 assert(packages.ty.condition())
 
-local installed, mason_options, enabled
+local installed, enabled
 package.loaded["blink.cmp"] = {
     get_lsp_capabilities = function()
         return { textDocument = { completion = { completionItem = { snippetSupport = true } } } }
@@ -118,10 +128,17 @@ package.loaded["mason-tool-installer"] = {
         installed = opts.ensure_installed
     end,
 }
-package.loaded["mason-lspconfig"] = {
-    setup = function(opts)
-        mason_options = opts
-    end,
+package.loaded.schemastore = {
+    json = {
+        schemas = function()
+            return { { name = "test-json" } }
+        end,
+    },
+    yaml = {
+        schemas = function()
+            return { ["test-schema"] = { "*.yaml" } }
+        end,
+    },
 }
 tools.report_missing_prerequisites = function() end
 vim.lsp.enable = function(names)
@@ -129,13 +146,72 @@ vim.lsp.enable = function(names)
 end
 dofile("lua/plugins/lsp.lua")[2].config()
 equal(#installed, #tools.definitions)
-assert(mason_options.automatic_enable == false)
-equal(#enabled, 5)
-for _, name in ipairs(enabled) do
+for _, name in ipairs({ "ty", "ruff", "lua_ls", "jsonls", "yamlls", "clangd", "rust_analyzer" }) do
+    assert(vim.tbl_contains(enabled, name), name)
     assert(vim.lsp.config[name].capabilities.textDocument.completion.completionItem.snippetSupport, name)
 end
 equal(vim.lsp.config.lua_ls.settings.Lua.completion.callSnippet, "Replace")
 equal(vim.lsp.config.ruff.init_options.settings.showSyntaxErrors, false)
+equal(vim.lsp.config.jsonls.settings.json.schemas, { { name = "test-json" } })
+equal(vim.lsp.config.yamlls.settings.yaml.schemaStore, { enable = false, url = "" })
+
+local original_clients, original_client = vim.lsp.get_clients, vim.lsp.get_client_by_id
+local clients = {
+    {
+        id = 1,
+        name = "ty",
+        server_capabilities = {},
+        supports_method = function()
+            return true
+        end,
+    },
+    {
+        id = 2,
+        name = "ruff",
+        server_capabilities = {},
+        supports_method = function()
+            return true
+        end,
+    },
+}
+vim.lsp.get_clients = function()
+    return clients
+end
+vim.lsp.get_client_by_id = function(id)
+    return clients[id]
+end
+package.loaded["telescope.builtin"] = setmetatable({}, {
+    __index = function()
+        return function() end
+    end,
+})
+local bufnr = vim.api.nvim_get_current_buf()
+local attach = vim.api.nvim_get_autocmds({ group = "editor-lsp-attach", event = "LspAttach" })[1].callback
+local detach = vim.api.nvim_get_autocmds({ group = "editor-lsp-attach", event = "LspDetach" })[1].callback
+attach({ buf = bufnr, data = { client_id = 1 } })
+attach({ buf = bufnr, data = { client_id = 2 } })
+equal(clients[2].server_capabilities.hoverProvider, false)
+equal(#vim.api.nvim_get_autocmds({ group = "editor-lsp-highlight", buffer = bufnr }), 4)
+detach({ buf = bufnr, data = { client_id = 2 } })
+equal(#vim.api.nvim_get_autocmds({ group = "editor-lsp-highlight", buffer = bufnr }), 4)
+clients = { clients[1] }
+detach({ buf = bufnr, data = { client_id = 1 } })
+equal(#vim.api.nvim_get_autocmds({ group = "editor-lsp-highlight", buffer = bufnr }), 0)
+local original_enabled, original_enable = vim.lsp.inlay_hint.is_enabled, vim.lsp.inlay_hint.enable
+vim.lsp.inlay_hint.is_enabled = function(filter)
+    equal(filter, { bufnr = bufnr })
+    return false
+end
+local toggled = false
+vim.lsp.inlay_hint.enable = function(value, filter)
+    equal(value, true)
+    equal(filter, { bufnr = bufnr })
+    toggled = true
+end
+vim.fn.maparg("<leader>th", "n", false, true).callback()
+assert(toggled, "Inlay hint mapping must toggle only the current buffer")
+vim.lsp.inlay_hint.is_enabled, vim.lsp.inlay_hint.enable = original_enabled, original_enable
+vim.lsp.get_clients, vim.lsp.get_client_by_id = original_clients, original_client
 
 local original_system, original_executable = vim.system, vim.fn.executable
 for _, windows in ipairs({ true, false }) do

@@ -6,7 +6,6 @@ return {
         end,
     },
     { "nvim-tree/nvim-web-devicons", lazy = true },
-    { "ThePrimeagen/vim-be-good" },
     {
         'windwp/nvim-autopairs',
         event = "InsertEnter",
