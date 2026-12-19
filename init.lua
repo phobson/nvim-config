@@ -9,10 +9,10 @@ vim.api.nvim_create_autocmd("TextYankPost", {
         vim.hl.on_yank()
     end,
 })
-
-local IS_OMARCHY = tonumber(os.getenv("IS_OMARCHY")) == 1
-
-if IS_OMARCHY then
-    -- Omarchy controls its own theme.
-    require("omarchy-theme").setup()
-end
+vim.cmd.colorscheme("colorrex")
+-- local IS_OMARCHY = tonumber(os.getenv("IS_OMARCHY")) == 1
+--
+-- if IS_OMARCHY then
+--     -- Omarchy controls its own theme.
+--     require("omarchy-theme").setup()
+-- end
