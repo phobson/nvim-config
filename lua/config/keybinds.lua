@@ -1,6 +1,5 @@
 vim.g.mapleader = " "
 vim.g.have_nerd_font = true
--- vim.keymap.set("n", "<leader>cd", vim.cmd.Ex)
 vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>")
 vim.opt.listchars = { tab = "» ", trail = "·", nbsp = "␣" }
 
@@ -31,8 +30,3 @@ end, { desc = "Run the current file in uv" })
 vim.keymap.set("n", "<leader>ipy", function()
     require("config.python").run(true)
 end, { desc = "Run the current file in interactive IPython" })
-
--- vim.keymap.set("n", "<leader>se", function()
--- 	local new_config = not vim.diagnostic.config().virtual_lines
--- 	vim.diagnostic.config({ virtual_lines = new_config })
--- end, { desc = "[s]how [e]rrors on virtual_lines" })

@@ -6,6 +6,8 @@ M.definitions = {
     { package = "ty", executable = "ty", prerequisite = "python", hint = "Install ty with: uv tool install ty" },
     { package = "json-lsp", executable = "vscode-json-language-server", prerequisite = "npm" },
     { package = "yaml-language-server", executable = "yaml-language-server", prerequisite = "npm" },
+    { package = "clangd", executable = "clangd" },
+    { package = "rust-analyzer", executable = "rust-analyzer" },
     { package = "stylua", executable = "stylua" },
     { package = "prettier", executable = "prettier", prerequisite = "npm" },
     { package = "shfmt", executable = "shfmt" },

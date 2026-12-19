@@ -12,6 +12,9 @@ local function open(name, lines, expected)
     local path = root .. "/" .. name
     vim.fn.writefile(lines, path)
     vim.cmd.edit(vim.fn.fnameescape(path))
+    if not expected then
+        return path
+    end
     check(
         vim.wait(30000, function()
             for _, client in ipairs(vim.lsp.get_clients({ bufnr = 0 })) do
@@ -69,6 +72,10 @@ local function run()
         "Python diagnostics and Ruff attachment"
     )
     local ty = vim.lsp.get_clients({ name = "ty", bufnr = 0 })[1]
+    check(
+        not vim.lsp.get_clients({ name = "ruff", bufnr = 0 })[1].server_capabilities.hoverProvider,
+        "ty owns Python hover"
+    )
     local definition = ty:request_sync("textDocument/definition", {
         textDocument = { uri = vim.uri_from_bufnr(0) },
         position = { line = 2, character = 8 },
@@ -94,30 +101,40 @@ local function run()
         position = { line = 0, character = 23 },
     }, 10000, 0)
     check(completion and not completion.err, "language-server completion request")
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "local answer=1", "print(answer)" })
+    require("config.format").format()
+    check(vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == "local answer = 1", "Lua formats with StyLua")
+    vim.cmd("write")
 
     open("sample.json", { '{"answer":1}' }, "jsonls")
-    check(
-        vim.wait(10000, function()
-            return #vim.lsp.get_clients({ name = "null-ls", bufnr = 0 }) > 0
-        end, 100),
-        "JSON external formatter attaches"
-    )
+    check(#vim.lsp.config.jsonls.settings.json.schemas > 0, "JSON schema catalog configured")
     require("config.format").format()
     check(vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == '{ "answer": 1 }', "JSON formats with Prettier")
     vim.cmd("write")
 
     open("sample.yaml", { "answer:    1" }, "yamlls")
+    check(not vim.tbl_isempty(vim.lsp.config.yamlls.settings.yaml.schemas), "YAML schema catalog configured")
     require("config.format").format()
     check(vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == "answer: 1", "YAML formats with Prettier")
     vim.cmd("write")
-    open("sample.md", { "#   Heading" }, "null-ls")
+    open("sample.md", { "#   Heading" })
     require("config.format").format()
     check(vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] == "# Heading", "Markdown formats with Prettier")
     vim.cmd("write")
-    open("sample.sh", { "if true;then", "echo ok", "fi" }, "null-ls")
+    open("sample.sh", { "if true;then", "echo ok", "fi" })
     require("config.format").format()
     check(vim.api.nvim_buf_get_lines(0, 1, 2, false)[1] == "    echo ok", "shell formats with shfmt")
     vim.cmd("write")
+
+    open("sample.c", { "int main(void) { return 0; }" }, "clangd")
+    vim.fn.mkdir(root .. "/src", "p")
+    vim.fn.writefile({
+        "[package]",
+        'name = "nvim-parity"',
+        'version = "0.1.0"',
+        'edition = "2021"',
+    }, root .. "/Cargo.toml")
+    open("src/main.rs", { "fn main() {}" }, "rust_analyzer")
 
     local filters = require("config.file_filters")
     vim.fn.mkdir(root .. "/.pytest_cache", "p")
