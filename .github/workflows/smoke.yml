@@ -1,4 +1,4 @@
-name: Neovim smoke tests
+name: Neovim tests
 
 on:
   pull_request:
@@ -25,3 +25,68 @@ jobs:
 
       - name: Run smoke tests
         run: nvim --headless -u NONE -i NONE -l tests/smoke.lua
+
+  integration:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      XDG_CONFIG_HOME: ${{ runner.temp }}/nvim-config
+      XDG_DATA_HOME: ${{ runner.temp }}/nvim-data
+      XDG_STATE_HOME: ${{ runner.temp }}/nvim-state
+      XDG_CACHE_HOME: ${{ runner.temp }}/nvim-cache
+    steps:
+      - name: Check out configuration
+        uses: actions/checkout@v4
+
+      - name: Install Neovim
+        uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: v0.12.2
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Install build and search tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes build-essential ripgrep curl unzip
+
+      - name: Install Python and ty
+        run: |
+          uv python install 3.13
+          uv tool install --python 3.13 ty
+          uv tool dir --bin >> "$GITHUB_PATH"
+
+      - name: Make configuration discoverable
+        run: |
+          mkdir -p "$XDG_CONFIG_HOME"
+          ln -s "$GITHUB_WORKSPACE" "$XDG_CONFIG_HOME/nvim"
+
+      - name: Install and build locked plugins
+        timeout-minutes: 10
+        run: nvim --headless -i NONE "+Lazy! restore" +qa
+
+      - name: Install language servers and formatters
+        timeout-minutes: 10
+        run: nvim --headless -i NONE "+MasonToolsInstallSync" +qa
+
+      - name: Run integration tests
+        timeout-minutes: 5
+        run: nvim --headless -i NONE -S tests/integration.lua
+
+      - name: Upload diagnostic logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neovim-integration-logs
+          if-no-files-found: ignore
+          path: |
+            ${{ env.XDG_STATE_HOME }}/nvim/**/*.log
+            ${{ env.XDG_STATE_HOME }}/nvim/log
